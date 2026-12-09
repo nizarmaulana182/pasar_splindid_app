@@ -128,7 +128,7 @@ class DashboardPage extends StatelessWidget {
               mainAxisSpacing: 10,
               childAspectRatio: columns == 4 ? 1.05 : 1.24,
             ),
-            itemBuilder: (context, index) => SectorTile(data: _sectors[index]),
+            itemBuilder: (context, index) => _SectorTile(data: _sectors[index]),
           );
         },
       ),
@@ -177,8 +177,8 @@ class StatCard extends StatelessWidget {
   );
 }
 
-class SectorTile extends StatelessWidget {
-  const SectorTile({super.key, required this.data});
+class _SectorTile extends StatelessWidget {
+  const _SectorTile({required this.data});
 
   final _SectorShortcutData data;
 
