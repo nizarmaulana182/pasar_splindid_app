@@ -5,6 +5,7 @@ class CommunityPost {
     required this.category,
     required this.content,
     required this.createdAt,
+    this.title = '',
     this.photoAsset,
   });
 
@@ -13,5 +14,6 @@ class CommunityPost {
   final String category;
   final String content;
   final DateTime createdAt;
+  final String title;
   final String? photoAsset;
 }

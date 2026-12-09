@@ -1,14 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:pasar_splindid_app/core/data/firestore_public_data.dart';
 import 'package:pasar_splindid_app/app/app_scope.dart';
 import 'package:pasar_splindid_app/core/widgets/shared_widgets.dart';
 import 'package:pasar_splindid_app/features/map/presentation/viewmodels/map_viewmodel.dart';
 import 'package:pasar_splindid_app/features/market/presentation/pages/market_screen.dart';
 import 'package:pasar_splindid_app/features/market/presentation/pages/route_guide_screen.dart';
+import 'package:pasar_splindid_app/features/market/domain/entities/market_sector.dart';
 import 'package:url_launcher/url_launcher.dart';
+<<<<<<< Updated upstream
 import 'open_street_map_view.dart';
+=======
+
+import 'google_maps_embed.dart';
+>>>>>>> Stashed changes
 
 const _marketLatitude = -7.9772;
 const _marketLongitude = 112.6312;
+
 class MapPage extends StatefulWidget {
   const MapPage({super.key});
 
@@ -63,8 +71,19 @@ class _MapPageState extends State<MapPage> {
       final MapViewModel viewModel = AppScope.of(context)
           .dependencies
           .mapViewModel;
-      final stalls = AppScope.of(context).dependencies.marketViewModel.allSectors
-          .map((sector) => (sector.title, sector.category)).toList();
+      final sectors = AppScope.of(context)
+          .dependencies
+          .marketViewModel
+          .allSectors;
+      final selectedMatches = sectors
+          .where((sector) => sector.title == viewModel.selectedStall)
+          .toList();
+      final selectedSector = selectedMatches.isEmpty
+          ? null
+          : selectedMatches.first;
+      final stalls = sectors
+          .map((sector) => (sector.title, sector.category))
+          .toList();
       final selected = viewModel.selectedStall;
       final query = viewModel.searchQuery.trim().toLowerCase();
       final filteredStalls = stalls.where((stall) {
@@ -85,14 +104,20 @@ class _MapPageState extends State<MapPage> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
               boxShadow: const [
-                BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4)),
+                BoxShadow(
+                  color: Color(0x14000000),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
               ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(16),
+                  ),
                   child: SizedBox(
                     height: 300,
                     child: const OpenStreetMapView(),
@@ -105,7 +130,10 @@ class _MapPageState extends State<MapPage> {
                     children: [
                       const Text(
                         'Pasar Splendid Malang',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                       const SizedBox(height: 3),
                       const Text(
@@ -154,15 +182,27 @@ class _MapPageState extends State<MapPage> {
             ),
           ),
           const SizedBox(height: 8),
+          const FirebaseMarketLocations(),
+          const SizedBox(height: 8),
           ExpansionTile(
             tilePadding: const EdgeInsets.symmetric(horizontal: 12),
             backgroundColor: Colors.white,
             collapsedBackgroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            collapsedShape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             leading: const Icon(Icons.grid_view_rounded, color: forest),
-            title: const Text('Denah stan pasar', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-            subtitle: const Text('Cari dan pilih stan di dalam pasar', style: TextStyle(fontSize: 10)),
+            title: const Text(
+              'Denah stan pasar',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
+            subtitle: const Text(
+              'Cari dan pilih stan di dalam pasar',
+              style: TextStyle(fontSize: 10),
+            ),
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
@@ -200,7 +240,13 @@ class _MapPageState extends State<MapPage> {
                         child: Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Chip(
-                            label: Text(viewModel.mapFilter, style: const TextStyle(fontSize: 9, color: forest)),
+                            label: Text(
+                              viewModel.mapFilter,
+                              style: const TextStyle(
+                                fontSize: 9,
+                                color: forest,
+                              ),
+                            ),
                             backgroundColor: const Color(0xFFE8F3E9),
                             side: BorderSide.none,
                             visualDensity: VisualDensity.compact,
@@ -220,8 +266,12 @@ class _MapPageState extends State<MapPage> {
                             selectedColor: const Color(0xFFE1EFE3),
                             labelStyle: TextStyle(
                               fontSize: 10,
-                              color: selected == stall.$1 ? forest : const Color(0xFF4D5A51),
-                              fontWeight: selected == stall.$1 ? FontWeight.w700 : FontWeight.w500,
+                              color: selected == stall.$1
+                                  ? forest
+                                  : const Color(0xFF4D5A51),
+                              fontWeight: selected == stall.$1
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                             ),
                           ),
                       ],
@@ -229,14 +279,25 @@ class _MapPageState extends State<MapPage> {
                     if (filteredStalls.isEmpty)
                       const Padding(
                         padding: EdgeInsets.all(12),
-                        child: Text('Stan tidak ditemukan.', style: TextStyle(color: muted, fontSize: 11)),
+                        child: Text(
+                          'Stan tidak ditemukan.',
+                          style: TextStyle(color: muted, fontSize: 11),
+                        ),
                       ),
-                    if (selected.isNotEmpty) ...[
+                    if (selectedSector != null) ...[
                       const SizedBox(height: 8),
                       MapSelectedCard(
-                        stall: selected,
-                        onOpen: () => openPage(context, StallDetailPage(stall: selected)),
-                        onRoute: () => openPage(context, RouteGuidePage(stall: selected)),
+                        sector: selectedSector,
+                        onOpen: () => openPage(
+                          context,
+                          SectorProductCatalogPage(
+                            category: selectedSector.category,
+                            stallId: selectedSector.id,
+                            stallNumber: selectedSector.stallNumber,
+                          ),
+                        ),
+                        onRoute: () =>
+                            openPage(context, RouteGuidePage(stall: selected)),
                       ),
                     ],
                   ],
@@ -249,6 +310,146 @@ class _MapPageState extends State<MapPage> {
     },
   );
 }
+<<<<<<< Updated upstream
+=======
+
+class FirebaseMarketLocations extends StatelessWidget {
+  const FirebaseMarketLocations({super.key});
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: AppScope.of(context).dependencies.publicData
+        .watchCollection('market_locations'),
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return const NoticeRow(
+          icon: Icons.cloud_off_outlined,
+          title: 'Lokasi admin belum dapat dimuat',
+          detail: 'Periksa koneksi Firestore dan aturan baca publik.',
+        );
+      }
+      final locations = (snapshot.data ?? const [])
+          .where((record) => isPubliclyActive(record.data))
+          .toList();
+      if (snapshot.connectionState == ConnectionState.waiting &&
+          locations.isEmpty) {
+        return const Padding(
+          padding: EdgeInsets.all(12),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      if (locations.isEmpty) {
+        return const NoticeRow(
+          icon: Icons.location_on_outlined,
+          title: 'Belum ada lokasi tambahan',
+          detail:
+              'Lokasi yang dimasukkan dari panel admin akan muncul di sini.',
+        );
+      }
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Lokasi dari admin',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+            ),
+            const SizedBox(height: 6),
+            for (final record in locations)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: const Icon(Icons.location_on_outlined, color: forest),
+                title: Text(_value(record.data['name'], 'Lokasi pasar')),
+                subtitle: Text(
+                  [
+                    if (_value(record.data['sector'], '').isNotEmpty)
+                      _value(record.data['sector'], ''),
+                    if (_value(record.data['category'], '').isNotEmpty)
+                      _value(record.data['category'], ''),
+                    if (_value(record.data['description'], '').isNotEmpty)
+                      _value(record.data['description'], ''),
+                  ].join(' • '),
+                ),
+                trailing: IconButton(
+                  tooltip: 'Buka lokasi di Google Maps',
+                  icon: const Icon(Icons.directions_outlined, color: forest),
+                  onPressed: () => _openLocation(context, record.data),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+
+  static String _value(Object? value, String fallback) =>
+      value is String && value.trim().isNotEmpty ? value.trim() : fallback;
+
+  static Future<void> _openLocation(
+    BuildContext context,
+    Map<String, dynamic> data,
+  ) async {
+    final latitude = data['latitude']?.toString();
+    final longitude = data['longitude']?.toString();
+    final hasCoordinates =
+        latitude != null &&
+        longitude != null &&
+        double.tryParse(latitude) != null &&
+        double.tryParse(longitude) != null;
+    final query = hasCoordinates
+        ? '$latitude,$longitude'
+        : _value(data['name'], 'Pasar Splendid Malang');
+    final uri = Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': query,
+    });
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && context.mounted) {
+      showInfo(
+        context,
+        'Peta tidak dapat dibuka',
+        'Coba buka Google Maps di perangkatmu.',
+      );
+    }
+  }
+}
+
+class _GoogleMapsKeyNotice extends StatelessWidget {
+  const _GoogleMapsKeyNotice();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: const Color(0xFFE9EEF3),
+    alignment: Alignment.center,
+    padding: const EdgeInsets.all(24),
+    child: const Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.map_outlined, color: Color(0xFF4285F4), size: 44),
+        SizedBox(height: 10),
+        Text(
+          'Peta Google perlu API key',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+        ),
+        SizedBox(height: 5),
+        Text(
+          'Tambahkan GOOGLE_MAPS_API_KEY untuk menampilkan peta di sini.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: muted, fontSize: 11),
+        ),
+      ],
+    ),
+  );
+}
+
+>>>>>>> Stashed changes
 class MapZone extends StatelessWidget {
   const MapZone({
     super.key,
@@ -353,27 +554,46 @@ class MapLegend extends StatelessWidget {
   );
 }
 
+class _MapImageFallback extends StatelessWidget {
+  const _MapImageFallback();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 112,
+    width: double.infinity,
+    color: const Color(0xFFE8F3E9),
+    alignment: Alignment.center,
+    child: const Icon(Icons.image_not_supported_outlined, color: forest),
+  );
+}
+
 class MapSelectedCard extends StatelessWidget {
   const MapSelectedCard({
     super.key,
-    required this.stall,
+    required this.sector,
     required this.onOpen,
     required this.onRoute,
   });
-  final String stall;
+  final MarketSector sector;
   final VoidCallback onOpen, onRoute;
   @override
   Widget build(BuildContext context) {
-    final letter = stall.isNotEmpty ? stall[0] : 'B';
-    final category = letter == 'A'
-        ? 'Burung'
-        : letter == 'C'
-        ? 'Bunga'
-        : letter == 'D'
-        ? 'Hewan'
-        : 'Ikan Hias';
-    final data = sectorData(category);
-    final isBudi = stall == 'B-12';
+    final image =
+        sector.image.startsWith('http://') ||
+            sector.image.startsWith('https://')
+        ? Image.network(
+            sector.image,
+            height: 112,
+            width: double.infinity,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => const _MapImageFallback(),
+          )
+        : Image.asset(
+            sector.image,
+            height: 112,
+            width: double.infinity,
+            fit: BoxFit.cover,
+          );
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
@@ -396,7 +616,7 @@ class MapSelectedCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
-                    '${category.toUpperCase()} • $stall',
+                    '${sector.category.toUpperCase()} • ${sector.zone}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -419,30 +639,23 @@ class MapSelectedCard extends StatelessWidget {
             onTap: onOpen,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(9),
-              child: Image.asset(
-                data.$1,
-                height: 112,
-                width: double.infinity,
-                fit: BoxFit.cover,
-              ),
+              child: image,
             ),
           ),
           const SizedBox(height: 9),
           InkWell(
             onTap: onOpen,
             child: Text(
-              isBudi ? 'Budi Aquarium' : 'Stan $stall',
+              sector.title,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
           ),
           const SizedBox(height: 6),
           Text(
-            isBudi
-                ? 'Pemilik: Bapak Budi Santoso\nIkan hias, pakan, dan perlengkapan akuarium.'
-                : 'Pedagang lokal Pasar Splendid. Pilihan produk dan perlengkapan $category.',
+            sector.detail,
             style: const TextStyle(color: muted, height: 1.45, fontSize: 11),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 8, bottom: 10),
             child: Row(
               children: [
@@ -450,7 +663,7 @@ class MapSelectedCard extends StatelessWidget {
                 SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    '85 m dari lokasi Anda • ±2 menit jalan kaki',
+                    '${sector.count} • ${sector.zone}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: muted, fontSize: 9),

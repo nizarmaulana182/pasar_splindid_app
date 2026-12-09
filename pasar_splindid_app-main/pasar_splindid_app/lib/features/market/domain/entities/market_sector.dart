@@ -1,5 +1,7 @@
 class MarketSector {
   const MarketSector({
+    this.id,
+    this.stallNumber,
     required this.category,
     required this.title,
     required this.count,
@@ -9,6 +11,8 @@ class MarketSector {
     required this.products,
   });
 
+  final String? id;
+  final int? stallNumber;
   final String category;
   final String title;
   final String count;

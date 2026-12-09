@@ -12,150 +12,153 @@ class CommunityPage extends StatelessWidget {
       final posts = AppScope.of(context).dependencies.communityViewModel.posts;
       return PageBody(
         children: [
-      const PageIntro(
-        title: 'Komunitas Splendid',
-        description: 'Berbagi cerita, bertukar tips, dan bertemu sesama pecinta flora & fauna.',
-      ),
-      Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(13),
-        ),
-        child: Column(
-          children: [
-            Row(
+          const PageIntro(
+            title: 'Komunitas Splendid',
+            description: 'Berbagi cerita, bertukar tips, dan bertemu sesama pecinta flora & fauna.',
+          ),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Column(
               children: [
-                const Avatar(),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Apa cerita hobimu hari ini?',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 11,
-                        ),
+                Row(
+                  children: [
+                    const Avatar(),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Apa cerita hobimu hari ini?',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 11,
+                            ),
+                          ),
+                          SizedBox(height: 3),
+                          Text(
+                            'Bagikan foto dan inspirasi ke komunitas.',
+                            style: TextStyle(color: muted, fontSize: 10),
+                          ),
+                        ],
                       ),
-                      SizedBox(height: 3),
-                      Text(
-                        'Bagikan foto dan inspirasi ke komunitas.',
-                        style: TextStyle(color: muted, fontSize: 10),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 11),
+                SizedBox(
+                  width: double.infinity,
+                  height: 36,
+                  child: FilledButton.icon(
+                    onPressed: () => openPage(context, const ComposePostPage()),
+                    icon: const Icon(Icons.add, size: 17),
+                    label: const Text(
+                      'Buat Postingan Baru',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
                       ),
-                    ],
+                    ),
+                    style: FilledButton.styleFrom(backgroundColor: forest),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 11),
-            SizedBox(
-              width: double.infinity,
-              height: 36,
-              child: FilledButton.icon(
-                onPressed: () => openPage(context, const ComposePostPage()),
-                icon: const Icon(Icons.add, size: 17),
-                label: const Text(
-                  'Buat Postingan Baru',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 11),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Kabar komunitas',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
                 ),
-                style: FilledButton.styleFrom(backgroundColor: forest),
               ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 11),
-      Row(
-        children: [
-          const Expanded(
-            child: Text(
-              'Kabar komunitas',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-            ),
-          ),
-          InkWell(
-            onTap: () => openPage(context, const CommunityFeedPage()),
-            borderRadius: BorderRadius.circular(6),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Text(
-                'Terbaru',
-                style: TextStyle(fontSize: 10, color: forest),
+              InkWell(
+                onTap: () => openPage(context, const CommunityFeedPage()),
+                borderRadius: BorderRadius.circular(6),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  child: Text(
+                    'Terbaru',
+                    style: TextStyle(fontSize: 10, color: forest),
+                  ),
+                ),
               ),
+            ],
+          ),
+          ...posts.map(
+            (post) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: LocalCommunityPostCard(post: post),
             ),
           ),
-        ],
-      ),
-      ...posts.map(
-        (post) => Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: LocalCommunityPostCard(post: post),
-        ),
-      ),
-      const StoryCard(
-        postId: 'aquascape',
-        name: 'Rizky Pratama',
-        subtitle: '2 jam lalu • Pasar Ikan Hias',
-        image: 'assets/images/aquascape.png',
-        sideImage: 'assets/images/guppy.png',
-        message: 'Akhirnya aquascape pertama jadi! Tanaman dan guppy-nya dari stan Pak Budi. Ada tips supaya air tetap jernih?',
-        tags: '#PecintaIkan #Aquascape #SplendidMalang',
-        likes: 128,
-        comments: 24,
-      ),
-      const SizedBox(height: 14),
-      const StoryCard(
-        postId: 'orchid',
-        name: 'Dewi Lestari',
-        subtitle: '4 jam lalu • Pasar Bunga',
-        image: 'assets/images/community_garden.png',
-        sideImage: 'assets/images/flowers.png',
-        message: 'Sudut teras makin segar dengan anggrek baru dari Splendid 🌿 Ternyata cukup cahaya pagi dan siram dua kali seminggu.',
-        tags: '#PecintaTanaman #Anggrek #TerasHijau',
-        likes: 86,
-        comments: 12,
-      ),
-      const SizedBox(height: 18),
-      const PageIntro(
-        title: 'Temukan Grup Hobi',
-        description: 'Obrolan seru dimulai dari hobi yang sama.',
-      ),
-      GridView.count(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisCount: 2,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
-        childAspectRatio: 1.12,
-        children: const [
-          HobbyGroup(
-            icon: Icons.set_meal,
-            title: 'Pecinta Ikan Malang',
-            members: '1.240 anggota',
-            color: Color(0xFFE8F3E9),
+          const StoryCard(
+            postId: 'aquascape',
+            name: 'Rizky Pratama',
+            subtitle: '2 jam lalu • Pasar Ikan Hias',
+            image: 'assets/images/aquascape.png',
+            sideImage: 'assets/images/guppy.png',
+            message: 'Akhirnya aquascape pertama jadi! Tanaman dan guppy-nya dari stan Pak Budi. Ada tips supaya air tetap jernih?',
+            tags: '#PecintaIkan #Aquascape #SplendidMalang',
+            likes: 128,
+            comments: 24,
           ),
-          HobbyGroup(
-            icon: Icons.flutter_dash,
-            title: 'Kicau Mania Splendid',
-            members: '860 anggota',
-            color: Color(0xFFFFE9EB),
+          const SizedBox(height: 14),
+          const StoryCard(
+            postId: 'orchid',
+            name: 'Dewi Lestari',
+            subtitle: '4 jam lalu • Pasar Bunga',
+            image: 'assets/images/community_garden.png',
+            sideImage: 'assets/images/flowers.png',
+            message: 'Sudut teras makin segar dengan anggrek baru dari Splendid 🌿 Ternyata cukup cahaya pagi dan siram dua kali seminggu.',
+            tags: '#PecintaTanaman #Anggrek #TerasHijau',
+            likes: 86,
+            comments: 12,
           ),
-          HobbyGroup(
-            icon: Icons.local_florist_outlined,
-            title: 'Sahabat Tanaman',
-            members: '720 anggota',
-            color: Color(0xFFFFF1DE),
+          const SizedBox(height: 18),
+          const PageIntro(
+            title: 'Temukan Grup Hobi',
+            description: 'Obrolan seru dimulai dari hobi yang sama.',
           ),
-          HobbyGroup(
-            icon: Icons.pets,
-            title: 'Komunitas Pet Lovers',
-            members: '540 anggota',
-            color: Color(0xFFE6F1FF),
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 2,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            childAspectRatio: 1.12,
+            children: const [
+              HobbyGroup(
+                icon: Icons.set_meal,
+                title: 'Pecinta Ikan Malang',
+                members: '1.240 anggota',
+                color: Color(0xFFE8F3E9),
+              ),
+              HobbyGroup(
+                icon: Icons.flutter_dash,
+                title: 'Kicau Mania Splendid',
+                members: '860 anggota',
+                color: Color(0xFFFFE9EB),
+              ),
+              HobbyGroup(
+                icon: Icons.local_florist_outlined,
+                title: 'Sahabat Tanaman',
+                members: '720 anggota',
+                color: Color(0xFFFFF1DE),
+              ),
+              HobbyGroup(
+                icon: Icons.pets,
+                title: 'Komunitas Pet Lovers',
+                members: '540 anggota',
+                color: Color(0xFFE6F1FF),
+              ),
+            ],
           ),
-        ],
-      ),
         ],
       );
     },
@@ -623,7 +626,10 @@ class LocalCommunityPostCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(post.author, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(
+                    post.author,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                   Text(
                     'Baru saja • ${post.category}',
                     style: const TextStyle(fontSize: 10, color: muted),
@@ -635,17 +641,37 @@ class LocalCommunityPostCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
+        if (post.title.isNotEmpty) ...[
+          Text(
+            post.title,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 5),
+        ],
         Text(post.content, style: const TextStyle(fontSize: 12, height: 1.4)),
         if (post.photoAsset != null) ...[
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: Image.asset(
-              post.photoAsset!,
-              width: double.infinity,
-              height: 190,
-              fit: BoxFit.cover,
-            ),
+            child:
+                post.photoAsset!.startsWith('http://') ||
+                    post.photoAsset!.startsWith('https://')
+                ? Image.network(
+                    post.photoAsset!,
+                    width: double.infinity,
+                    height: 190,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox(
+                      height: 190,
+                      child: Center(child: Icon(Icons.broken_image_outlined)),
+                    ),
+                  )
+                : Image.asset(
+                    post.photoAsset!,
+                    width: double.infinity,
+                    height: 190,
+                    fit: BoxFit.cover,
+                  ),
           ),
         ],
         const SizedBox(height: 9),
@@ -895,7 +921,11 @@ class _ComposePostPageState extends State<ComposePostPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      AppScope.of(context).dependencies.settingsViewModel.profile.name,
+                      AppScope.of(context)
+                          .dependencies
+                          .settingsViewModel
+                          .profile
+                          .name,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const Text(
@@ -922,7 +952,10 @@ class _ComposePostPageState extends State<ComposePostPage> {
           ),
         ),
         const SizedBox(height: 8),
-        const Text('Pilih topik', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+        const Text(
+          'Pilih topik',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+        ),
         const SizedBox(height: 6),
         Wrap(
           spacing: 7,
@@ -937,7 +970,9 @@ class _ComposePostPageState extends State<ComposePostPage> {
                 labelStyle: TextStyle(
                   fontSize: 10,
                   color: category == value ? forest : const Color(0xFF536057),
-                  fontWeight: category == value ? FontWeight.w700 : FontWeight.w400,
+                  fontWeight: category == value
+                      ? FontWeight.w700
+                      : FontWeight.w400,
                 ),
               ),
           ],

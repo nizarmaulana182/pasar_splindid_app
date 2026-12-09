@@ -4,8 +4,12 @@ import 'package:pasar_splindid_app/features/market/presentation/pages/route_guid
 import 'package:pasar_splindid_app/app/app_scope.dart';
 import 'package:pasar_splindid_app/features/market/presentation/viewmodels/market_viewmodel.dart';
 import 'package:pasar_splindid_app/features/market/domain/entities/market_sector.dart';
+import 'package:pasar_splindid_app/core/data/firestore_public_data.dart';
 
-List<String> _marketNavCategories(MarketViewModel viewModel, bool promoEnabled) => [
+List<String> _marketNavCategories(
+  MarketViewModel viewModel,
+  bool promoEnabled,
+) => [
   'Semua',
   if (promoEnabled) 'Promo',
   ...viewModel.categories.where((category) => category != 'Semua'),
@@ -23,7 +27,32 @@ List<MarketSector> _sectorsForCategory(
     ? const []
     : category == 'Semua'
     ? viewModel.allSectors
-    : viewModel.allSectors.where((sector) => sector.category == category).toList();
+    : viewModel.allSectors
+          .where((sector) => sector.category == category)
+          .toList();
+
+Widget _marketImage(String source, {required double height}) {
+  if (source.startsWith('https://') || source.startsWith('http://')) {
+    return Image.network(
+      source,
+      width: double.infinity,
+      height: height,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => Container(
+        height: height,
+        color: const Color(0xFFE8F3E9),
+        alignment: Alignment.center,
+        child: const Icon(Icons.image_not_supported_outlined, color: forest),
+      ),
+    );
+  }
+  return Image.asset(
+    source,
+    width: double.infinity,
+    height: height,
+    fit: BoxFit.cover,
+  );
+}
 
 class MarketPage extends StatefulWidget {
   const MarketPage({super.key});
@@ -41,7 +70,8 @@ class _MarketPageState extends State<MarketPage> {
     builder: (context, _) {
       final dependencies = AppScope.of(context).dependencies;
       final MarketViewModel viewModel = dependencies.marketViewModel;
-      final promoEnabled = dependencies.settingsViewModel.notificationPreferences[1];
+      final promoEnabled =
+          dependencies.settingsViewModel.notificationPreferences[1];
       final selected = _effectiveCategory(viewModel, promoEnabled);
       final visible = _sectorsForCategory(viewModel, selected);
       return PageBody(
@@ -111,10 +141,14 @@ class _MarketPageState extends State<MarketPage> {
             ],
           ),
           const SizedBox(height: 12),
-          if (visible.isEmpty)
-            selected == 'Promo'
-                ? const NoticeRow(icon: Icons.local_offer_outlined, title: 'Belum ada promo aktif', detail: 'Promo dari pedagang akan ditampilkan di sini.')
-                : const NoticeRow(icon: Icons.storefront_outlined, title: 'Belum ada stan', detail: 'Stan yang ditambahkan melalui panel admin web akan muncul di sini.'),
+          if (selected == 'Promo')
+            const FirebasePromoList()
+          else if (visible.isEmpty)
+            const NoticeRow(
+              icon: Icons.storefront_outlined,
+              title: 'Belum ada stan',
+              detail: 'Stan yang ditambahkan melalui panel admin web akan muncul di sini.',
+            ),
           ...visible.map(
             (sector) => Padding(
               padding: const EdgeInsets.only(bottom: 16),
@@ -152,14 +186,16 @@ class MarketCatalogPage extends StatelessWidget {
     builder: (context, _) {
       final dependencies = AppScope.of(context).dependencies;
       final viewModel = dependencies.marketViewModel;
-      final promoEnabled = dependencies.settingsViewModel.notificationPreferences[1];
+      final promoEnabled =
+          dependencies.settingsViewModel.notificationPreferences[1];
       final selected = _effectiveCategory(viewModel, promoEnabled);
       final visible = _sectorsForCategory(viewModel, selected);
       return PageBody(
         children: [
           const PageIntro(
             title: 'Katalog Toko Pasar',
-            description: 'Jelajahi toko dan produk unggulan pedagang Pasar Splendid.',
+            description:
+                'Jelajahi toko dan produk unggulan pedagang Pasar Splendid.',
           ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -199,10 +235,14 @@ class MarketCatalogPage extends StatelessWidget {
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
-          if (visible.isEmpty)
-            selected == 'Promo'
-                ? const NoticeRow(icon: Icons.local_offer_outlined, title: 'Belum ada promo aktif', detail: 'Promo dari pedagang akan ditampilkan di sini.')
-                : const NoticeRow(icon: Icons.storefront_outlined, title: 'Belum ada stan', detail: 'Stan yang ditambahkan melalui panel admin web akan muncul di sini.'),
+          if (selected == 'Promo')
+            const FirebasePromoList()
+          else if (visible.isEmpty)
+            const NoticeRow(
+              icon: Icons.storefront_outlined,
+              title: 'Belum ada stan',
+              detail: 'Stan yang ditambahkan melalui panel admin web akan muncul di sini.',
+            ),
           ...visible.map(
             (sector) => Padding(
               padding: const EdgeInsets.only(bottom: 14),
@@ -213,6 +253,119 @@ class MarketCatalogPage extends StatelessWidget {
       );
     },
   );
+}
+
+class FirebasePromoList extends StatelessWidget {
+  const FirebasePromoList({super.key});
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: AppScope.of(context).dependencies.publicData
+        .watchCollection('promos'),
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return const NoticeRow(
+          icon: Icons.cloud_off_outlined,
+          title: 'Promo belum dapat dimuat',
+          detail: 'Periksa koneksi Firestore dan aturan baca publik.',
+        );
+      }
+      final today = DateTime.now().toIso8601String().substring(0, 10);
+      final promos = (snapshot.data ?? const []).where((record) {
+        final data = record.data;
+        final startDate = data['startDate']?.toString() ?? '';
+        final endDate = data['endDate']?.toString() ?? '';
+        return isPubliclyActive(data) &&
+            (startDate.isEmpty || startDate.compareTo(today) <= 0) &&
+            (endDate.isEmpty || endDate.compareTo(today) >= 0);
+      }).toList();
+      if (snapshot.connectionState == ConnectionState.waiting &&
+          promos.isEmpty) {
+        return const Padding(
+          padding: EdgeInsets.all(12),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      if (promos.isEmpty) {
+        return const NoticeRow(
+          icon: Icons.local_offer_outlined,
+          title: 'Belum ada promo aktif',
+          detail: 'Promo aktif dari panel admin akan muncul di sini.',
+        );
+      }
+      return Column(
+        children: [
+          for (final promo in promos)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.local_offer_outlined,
+                        color: forest,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          _promoText(
+                            promo.data['name'],
+                            'Promo Pasar Splendid',
+                          ),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${_promoText(promo.data['discountPercent'], '0')}% OFF',
+                        style: const TextStyle(
+                          color: forest,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _promoText(promo.data['description'], ''),
+                    style: const TextStyle(
+                      color: muted,
+                      fontSize: 11,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${_promoText(promo.data['startDate'], 'Mulai sekarang')} – ${_promoText(promo.data['endDate'], 'tanpa tanggal akhir')}',
+                    style: const TextStyle(
+                      color: forest,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
+  static String _promoText(Object? value, String fallback) =>
+      value == null || value.toString().trim().isEmpty
+      ? fallback
+      : value.toString().trim();
 }
 
 class StoreCatalogCard extends StatelessWidget {
@@ -231,12 +384,7 @@ class StoreCatalogCard extends StatelessWidget {
       children: [
         ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-          child: Image.asset(
-            sector.image,
-            width: double.infinity,
-            height: 142,
-            fit: BoxFit.cover,
-          ),
+          child: _marketImage(sector.image, height: 142),
         ),
         Padding(
           padding: const EdgeInsets.all(13),
@@ -246,14 +394,21 @@ class StoreCatalogCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFE8F3E9),
                       borderRadius: BorderRadius.circular(5),
                     ),
                     child: Text(
                       sector.category.toUpperCase(),
-                      style: const TextStyle(color: forest, fontSize: 8, fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        color: forest,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   const Spacer(),
@@ -266,20 +421,32 @@ class StoreCatalogCard extends StatelessWidget {
               const SizedBox(height: 9),
               Text(
                 sector.title,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
                 sector.detail,
-                style: const TextStyle(color: muted, height: 1.35, fontSize: 11),
+                style: const TextStyle(
+                  color: muted,
+                  height: 1.35,
+                  fontSize: 11,
+                ),
               ),
               const SizedBox(height: 9),
-              const Text('Produk unggulan', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+              const Text(
+                'Produk unggulan',
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+              ),
               const SizedBox(height: 5),
               Wrap(
                 spacing: 5,
                 runSpacing: 5,
-                children: sector.products.map((product) => PriceTag(product)).toList(),
+                children: sector.products
+                    .map((product) => PriceTag(product))
+                    .toList(),
               ),
               const SizedBox(height: 11),
               SizedBox(
@@ -326,12 +493,7 @@ class MarketCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Image.asset(
-              image,
-              width: double.infinity,
-              height: 143,
-              fit: BoxFit.cover,
-            ),
+            _marketImage(image, height: 143),
             Padding(
               padding: const EdgeInsets.fromLTRB(13, 12, 13, 13),
               child: Column(
@@ -444,19 +606,36 @@ class SectorPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sectors = AppScope.of(context).dependencies.marketViewModel.allSectors
-        .where((sector) => sector.category == category).toList();
+        .where((sector) => sector.category == category)
+        .toList();
     return SubPage(
       title: 'Pasar $category',
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Stan di kategori $category', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          Text(
+            'Stan di kategori $category',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          ),
           const SizedBox(height: 8),
-          if (sectors.isEmpty) const Text('Belum ada stan untuk kategori ini.', style: TextStyle(color: muted)),
-          ...sectors.map((sector) => StallResult(
-            stall: '${sector.title} • ${sector.zone}',
-            onTap: () => openPage(context, StallDetailPage(stall: '${sector.title} • ${sector.zone}')),
-          )),
+          if (sectors.isEmpty)
+            const Text(
+              'Belum ada stan untuk kategori ini.',
+              style: TextStyle(color: muted),
+            ),
+          ...sectors.map(
+            (sector) => StallResult(
+              stall: '${sector.title} • ${sector.zone}',
+              onTap: () => openPage(
+                context,
+                SectorProductCatalogPage(
+                  category: category,
+                  stallId: sector.id,
+                  stallNumber: sector.stallNumber,
+                ),
+              ),
+            ),
+          ),
           const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: () =>
@@ -512,25 +691,40 @@ class StallDirectoryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sectors = AppScope.of(context).dependencies.marketViewModel.allSectors
-        .where((sector) => sector.category == category).toList();
+        .where((sector) => sector.category == category)
+        .toList();
     return SubPage(
-    title: 'Katalog Stan $category',
-    child: ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(
-          'Pilih toko di sektor $category',
-          style: const TextStyle(color: muted),
-        ),
-        const SizedBox(height: 10),
-        if (sectors.isEmpty) const Text('Belum ada stan untuk kategori ini.', style: TextStyle(color: muted)),
-        ...sectors.map((sector) {
-          final stall = '${sector.title} • ${sector.zone}';
-          return StallResult(stall: stall, onTap: () => openPage(context, StallDetailPage(stall: stall)));
-        }),
-      ],
-    ),
-  );
+      title: 'Katalog Stan $category',
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            'Pilih toko di sektor $category',
+            style: const TextStyle(color: muted),
+          ),
+          const SizedBox(height: 10),
+          if (sectors.isEmpty)
+            const Text(
+              'Belum ada stan untuk kategori ini.',
+              style: TextStyle(color: muted),
+            ),
+          ...sectors.map((sector) {
+            final stall = '${sector.title} • ${sector.zone}';
+            return StallResult(
+              stall: stall,
+              onTap: () => openPage(
+                context,
+                SectorProductCatalogPage(
+                  category: category,
+                  stallId: sector.id,
+                  stallNumber: sector.stallNumber,
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
   }
 }
 
@@ -572,9 +766,30 @@ const _storeCatalogs = <String, _StoreCatalogData>{
     stall: 'Stan A-03',
     startingPrice: 'Mulai Rp20.000',
     products: [
-      _CatalogProductData(image: 'assets/images/birds.png', name: 'Kenari', price: 'Rp150.000', summary: 'Burung kenari pilihan.', detail: 'Pilihan warna dan suara beragam.', guide: 'Tanyakan kondisi dan perawatan kepada pedagang.'),
-      _CatalogProductData(image: 'assets/images/market_bird.png', name: 'Sangkar Burung', price: 'Rp85.000', summary: 'Sangkar untuk burung kecil.', detail: 'Ukuran dan model dapat dipilih.', guide: 'Sesuaikan ukuran sangkar dengan jenis burung.'),
-      _CatalogProductData(image: 'assets/images/birds.png', name: 'Pakan Burung', price: 'Rp20.000', summary: 'Pakan harian burung.', detail: 'Tersedia beberapa pilihan campuran.', guide: 'Ikuti saran takaran dari penjual.'),
+      _CatalogProductData(
+        image: 'assets/images/birds.png',
+        name: 'Kenari',
+        price: 'Rp150.000',
+        summary: 'Burung kenari pilihan.',
+        detail: 'Pilihan warna dan suara beragam.',
+        guide: 'Tanyakan kondisi dan perawatan kepada pedagang.',
+      ),
+      _CatalogProductData(
+        image: 'assets/images/market_bird.png',
+        name: 'Sangkar Burung',
+        price: 'Rp85.000',
+        summary: 'Sangkar untuk burung kecil.',
+        detail: 'Ukuran dan model dapat dipilih.',
+        guide: 'Sesuaikan ukuran sangkar dengan jenis burung.',
+      ),
+      _CatalogProductData(
+        image: 'assets/images/birds.png',
+        name: 'Pakan Burung',
+        price: 'Rp20.000',
+        summary: 'Pakan harian burung.',
+        detail: 'Tersedia beberapa pilihan campuran.',
+        guide: 'Ikuti saran takaran dari penjual.',
+      ),
     ],
   ),
   'Ikan Hias': _StoreCatalogData(
@@ -582,9 +797,30 @@ const _storeCatalogs = <String, _StoreCatalogData>{
     stall: 'Stan B-12',
     startingPrice: 'Mulai Rp15.000',
     products: [
-      _CatalogProductData(image: 'assets/images/guppy.png', name: 'Ikan Guppy', price: 'Rp15.000', summary: 'Ikan hias kecil dengan warna menarik.', detail: 'Pilihan warna mengikuti stok.', guide: 'Gunakan air yang sesuai dan aklimatisasi sebelum dipindahkan.'),
-      _CatalogProductData(image: 'assets/images/koi.png', name: 'Ikan Koi', price: 'Rp35.000', summary: 'Ikan koi untuk kolam hias.', detail: 'Ukuran dan corak bervariasi.', guide: 'Tanyakan kebutuhan kolam dan pakan kepada penjual.'),
-      _CatalogProductData(image: 'assets/images/aquascape.png', name: 'Tanaman Aquascape', price: 'Rp10.000', summary: 'Tanaman untuk dekorasi akuarium.', detail: 'Jenis tanaman mengikuti ketersediaan.', guide: 'Pastikan pencahayaan sesuai dengan jenis tanaman.'),
+      _CatalogProductData(
+        image: 'assets/images/guppy.png',
+        name: 'Ikan Guppy',
+        price: 'Rp15.000',
+        summary: 'Ikan hias kecil dengan warna menarik.',
+        detail: 'Pilihan warna mengikuti stok.',
+        guide: 'Gunakan air yang sesuai dan aklimatisasi sebelum dipindahkan.',
+      ),
+      _CatalogProductData(
+        image: 'assets/images/koi.png',
+        name: 'Ikan Koi',
+        price: 'Rp35.000',
+        summary: 'Ikan koi untuk kolam hias.',
+        detail: 'Ukuran dan corak bervariasi.',
+        guide: 'Tanyakan kebutuhan kolam dan pakan kepada penjual.',
+      ),
+      _CatalogProductData(
+        image: 'assets/images/aquascape.png',
+        name: 'Tanaman Aquascape',
+        price: 'Rp10.000',
+        summary: 'Tanaman untuk dekorasi akuarium.',
+        detail: 'Jenis tanaman mengikuti ketersediaan.',
+        guide: 'Pastikan pencahayaan sesuai dengan jenis tanaman.',
+      ),
     ],
   ),
   'Hewan': _StoreCatalogData(
@@ -592,9 +828,30 @@ const _storeCatalogs = <String, _StoreCatalogData>{
     stall: 'Stan D-04',
     startingPrice: 'Mulai Rp50.000',
     products: [
-      _CatalogProductData(image: 'assets/images/hamster.png', name: 'Hamster', price: 'Rp50.000', summary: 'Hamster peliharaan.', detail: 'Tanyakan usia dan kondisi hewan kepada penjual.', guide: 'Siapkan kandang, air, dan pakan sebelum dibawa pulang.'),
-      _CatalogProductData(image: 'assets/images/rabbit.png', name: 'Kelinci', price: 'Rp120.000', summary: 'Kelinci untuk dipelihara.', detail: 'Pilihan jenis dan warna mengikuti stok.', guide: 'Sediakan ruang aman dan pakan yang sesuai.'),
-      _CatalogProductData(image: 'assets/images/hamster.png', name: 'Pakan Hewan Kecil', price: 'Rp18.000', summary: 'Pakan untuk hewan kecil.', detail: 'Ukuran kemasan mengikuti stok.', guide: 'Pilih pakan sesuai jenis dan usia hewan.'),
+      _CatalogProductData(
+        image: 'assets/images/hamster.png',
+        name: 'Hamster',
+        price: 'Rp50.000',
+        summary: 'Hamster peliharaan.',
+        detail: 'Tanyakan usia dan kondisi hewan kepada penjual.',
+        guide: 'Siapkan kandang, air, dan pakan sebelum dibawa pulang.',
+      ),
+      _CatalogProductData(
+        image: 'assets/images/rabbit.png',
+        name: 'Kelinci',
+        price: 'Rp120.000',
+        summary: 'Kelinci untuk dipelihara.',
+        detail: 'Pilihan jenis dan warna mengikuti stok.',
+        guide: 'Sediakan ruang aman dan pakan yang sesuai.',
+      ),
+      _CatalogProductData(
+        image: 'assets/images/hamster.png',
+        name: 'Pakan Hewan Kecil',
+        price: 'Rp18.000',
+        summary: 'Pakan untuk hewan kecil.',
+        detail: 'Ukuran kemasan mengikuti stok.',
+        guide: 'Pilih pakan sesuai jenis dan usia hewan.',
+      ),
     ],
   ),
   'Perlengkapan': _StoreCatalogData(
@@ -602,77 +859,245 @@ const _storeCatalogs = <String, _StoreCatalogData>{
     stall: 'Zona A–D',
     startingPrice: 'Mulai Rp10.000',
     products: [
-      _CatalogProductData(image: 'assets/images/aquascape.png', name: 'Akuarium', price: 'Rp75.000', summary: 'Akuarium untuk ikan hias.', detail: 'Ukuran dan bentuk mengikuti stok.', guide: 'Pilih ukuran sesuai jumlah ikan dan ruang yang tersedia.'),
-      _CatalogProductData(image: 'assets/images/market_bird.png', name: 'Kandang & Sangkar', price: 'Rp95.000', summary: 'Kandang untuk hewan peliharaan.', detail: 'Beberapa ukuran tersedia.', guide: 'Pastikan kandang cukup luas dan memiliki sirkulasi udara.'),
-      _CatalogProductData(image: 'assets/images/koi.png', name: 'Pakan & Perawatan', price: 'Rp10.000', summary: 'Perlengkapan perawatan hewan dan ikan.', detail: 'Merek dan jenis mengikuti stok.', guide: 'Tanyakan kecocokan produk kepada pedagang.'),
+      _CatalogProductData(
+        image: 'assets/images/aquascape.png',
+        name: 'Akuarium',
+        price: 'Rp75.000',
+        summary: 'Akuarium untuk ikan hias.',
+        detail: 'Ukuran dan bentuk mengikuti stok.',
+        guide: 'Pilih ukuran sesuai jumlah ikan dan ruang yang tersedia.',
+      ),
+      _CatalogProductData(
+        image: 'assets/images/market_bird.png',
+        name: 'Kandang & Sangkar',
+        price: 'Rp95.000',
+        summary: 'Kandang untuk hewan peliharaan.',
+        detail: 'Beberapa ukuran tersedia.',
+        guide: 'Pastikan kandang cukup luas dan memiliki sirkulasi udara.',
+      ),
+      _CatalogProductData(
+        image: 'assets/images/koi.png',
+        name: 'Pakan & Perawatan',
+        price: 'Rp10.000',
+        summary: 'Perlengkapan perawatan hewan dan ikan.',
+        detail: 'Merek dan jenis mengikuti stok.',
+        guide: 'Tanyakan kecocokan produk kepada pedagang.',
+      ),
     ],
   ),
 };
 
 class SectorProductCatalogPage extends StatelessWidget {
-  const SectorProductCatalogPage({super.key, required this.category});
+  const SectorProductCatalogPage({
+    super.key,
+    required this.category,
+    this.stallId,
+    this.stallNumber,
+  });
 
   final String category;
+  final String? stallId;
+  final int? stallNumber;
+
+  static const _collectionByCategory = <String, String>{
+    'Bunga': 'flowers',
+    'Burung': 'birds',
+    'Ikan Hias': 'fish',
+    'Hewan': 'pets',
+    'Perlengkapan': 'supplies',
+  };
 
   @override
   Widget build(BuildContext context) {
-    final catalog = _storeCatalogs[category]!;
+    final collection = _collectionByCategory[category];
+    if (collection == null) {
+      return SubPage(
+        title: 'Katalog $category',
+        child: const Padding(
+          padding: EdgeInsets.all(16),
+          child: NoticeRow(
+            icon: Icons.storefront_outlined,
+            title: 'Kategori belum tersedia',
+            detail:
+                'Kategori ini belum memiliki koleksi produk di panel admin.',
+          ),
+        ),
+      );
+    }
+    final publicData = AppScope.of(context).dependencies.publicData;
     return SubPage(
-      title: catalog.storeName,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE8F3E9),
-                  borderRadius: BorderRadius.circular(5),
-                ),
-                child: Text(category.toUpperCase(), style: const TextStyle(color: forest, fontSize: 9, fontWeight: FontWeight.w700)),
+      title: 'Katalog $category',
+      child: StreamBuilder(
+        stream: publicData.watchCollection(collection),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Padding(
+              padding: EdgeInsets.all(16),
+              child: NoticeRow(
+                icon: Icons.cloud_off_outlined,
+                title: 'Katalog belum dapat dimuat',
+                detail: 'Periksa koneksi Firestore dan aturan baca publik.',
               ),
-              const Spacer(),
-              Text(catalog.stall, style: const TextStyle(color: muted, fontSize: 10)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(catalog.storeName, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 5),
-          Row(
+            );
+          }
+          var products = (snapshot.data ?? const [])
+              .where((record) => isPubliclyActive(record.data))
+              .toList();
+          if (stallId != null) {
+            products = products.where((record) {
+              final linkedStall = record.data['stallId']?.toString();
+              return linkedStall == stallId ||
+                  (linkedStall == null && stallNumber == 1);
+            }).toList();
+          }
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              products.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
             children: [
-              const Expanded(child: Text('Jam 07.00–17.00', style: TextStyle(color: muted, fontSize: 10))),
-              Text(catalog.startingPrice, style: const TextStyle(color: forest, fontSize: 10, fontWeight: FontWeight.w700)),
+              Text(
+                category.toUpperCase(),
+                style: const TextStyle(
+                  color: forest,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 5),
+              const Text(
+                'Produk dari panel admin',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${products.length} produk aktif',
+                style: const TextStyle(color: muted, fontSize: 10),
+              ),
+              const SizedBox(height: 12),
+              if (products.isEmpty)
+                const NoticeRow(
+                  icon: Icons.inventory_2_outlined,
+                  title: 'Belum ada produk aktif',
+                  detail: 'Produk yang diaktifkan di admin akan muncul otomatis di sini.',
+                ),
+              for (final product in products)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _FirebaseProductCard(record: product),
+                ),
             ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _FirebaseProductCard extends StatelessWidget {
+  const _FirebaseProductCard({required this.record});
+
+  final FirestorePublicRecord record;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = record.data;
+    final imageUrl = data['imageUrl'] is String
+        ? data['imageUrl'] as String
+        : '';
+    final price = _formatMarketPrice(data['price']);
+    final stock = data['stock']?.toString();
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(9),
+            child: imageUrl.startsWith('http')
+                ? Image.network(
+                    imageUrl,
+                    width: 76,
+                    height: 76,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => _productImageFallback(),
+                  )
+                : _productImageFallback(),
           ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              const Expanded(child: Text('Katalog stan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
-              Text('${catalog.products.length} produk', style: const TextStyle(color: muted, fontSize: 10)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          for (var i = 0; i < catalog.products.length; i++) ...[
-            _CatalogProductCard(
-              image: catalog.products[i].image,
-              name: catalog.products[i].name,
-              price: catalog.products[i].price,
-              summary: catalog.products[i].summary,
-              detail: catalog.products[i].detail,
-              guide: catalog.products[i].guide,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  data['name']?.toString() ?? 'Produk',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
+                if (data['species'] is String &&
+                    (data['species'] as String).isNotEmpty)
+                  Text(
+                    data['species'] as String,
+                    style: const TextStyle(color: muted, fontSize: 10),
+                  ),
+                const SizedBox(height: 4),
+                Text(
+                  price,
+                  style: const TextStyle(
+                    color: forest,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 11,
+                  ),
+                ),
+                if (stock != null && stock.isNotEmpty)
+                  Text(
+                    'Stok: $stock${data['unit'] is String ? ' ${data['unit']}' : ''}',
+                    style: const TextStyle(color: muted, fontSize: 9),
+                  ),
+                if (data['description'] is String &&
+                    (data['description'] as String).isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    data['description'] as String,
+                    style: const TextStyle(
+                      color: muted,
+                      fontSize: 10,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ],
             ),
-            if (i < catalog.products.length - 1) const SizedBox(height: 10),
-          ],
-          const SizedBox(height: 10),
-          const Text(
-            'Contoh katalog • Harga & ketersediaan perlu dikonfirmasi langsung dengan pemilik stan sebelum berkunjung.',
-            style: TextStyle(color: muted, fontSize: 10, height: 1.45),
           ),
         ],
       ),
     );
   }
+
+  Widget _productImageFallback() => Container(
+    width: 76,
+    height: 76,
+    color: const Color(0xFFE8F3E9),
+    alignment: Alignment.center,
+    child: const Icon(Icons.image_outlined, color: forest),
+  );
+}
+
+String _formatMarketPrice(Object? value) {
+  final amount = value is num ? value : num.tryParse(value?.toString() ?? '');
+  if (amount == null) return 'Harga hubungi penjual';
+  final digits = amount.round().toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (match) => '.',
+  );
+  return 'Rp$digits';
 }
 
 class MawarCatalogPage extends StatelessWidget {
@@ -694,11 +1119,18 @@ class MawarCatalogPage extends StatelessWidget {
               ),
               child: const Text(
                 'BUNGA',
-                style: TextStyle(color: forest, fontSize: 9, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  color: forest,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             const Spacer(),
-            const Text('Stan C-03', style: TextStyle(color: muted, fontSize: 10)),
+            const Text(
+              'Stan C-03',
+              style: TextStyle(color: muted, fontSize: 10),
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -710,15 +1142,30 @@ class MawarCatalogPage extends StatelessWidget {
         const Row(
           children: [
             Expanded(
-              child: Text('Jam 07.00–17.00', style: TextStyle(color: muted, fontSize: 10)),
+              child: Text(
+                'Jam 07.00–17.00',
+                style: TextStyle(color: muted, fontSize: 10),
+              ),
             ),
-            Text('Mulai Rp15.000', style: TextStyle(color: forest, fontSize: 10, fontWeight: FontWeight.w700)),
+            Text(
+              'Mulai Rp15.000',
+              style: TextStyle(
+                color: forest,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 18),
         const Row(
           children: [
-            Expanded(child: Text('Katalog stan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+            Expanded(
+              child: Text(
+                'Katalog stan',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+              ),
+            ),
             Text('3 produk', style: TextStyle(color: muted, fontSize: 10)),
           ],
         ),
@@ -803,11 +1250,27 @@ class _CatalogProductCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   const SizedBox(height: 3),
-                  Text(price, style: const TextStyle(color: forest, fontSize: 12, fontWeight: FontWeight.w800)),
+                  Text(
+                    price,
+                    style: const TextStyle(
+                      color: forest,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   const SizedBox(height: 3),
-                  Text(summary, style: const TextStyle(color: muted, fontSize: 10)),
+                  Text(
+                    summary,
+                    style: const TextStyle(color: muted, fontSize: 10),
+                  ),
                 ],
               ),
             ),
@@ -816,18 +1279,32 @@ class _CatalogProductCard extends StatelessWidget {
         const SizedBox(height: 8),
         Text.rich(
           TextSpan(
-            style: const TextStyle(color: Color(0xFF4E5A52), fontSize: 10, height: 1.35),
+            style: const TextStyle(
+              color: Color(0xFF4E5A52),
+              fontSize: 10,
+              height: 1.35,
+            ),
             children: [
-              const TextSpan(text: 'Detail: ', style: TextStyle(fontWeight: FontWeight.w700)),
+              const TextSpan(
+                text: 'Detail: ',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
               TextSpan(text: detail),
             ],
           ),
         ),
         Text.rich(
           TextSpan(
-            style: const TextStyle(color: Color(0xFF4E5A52), fontSize: 10, height: 1.35),
+            style: const TextStyle(
+              color: Color(0xFF4E5A52),
+              fontSize: 10,
+              height: 1.35,
+            ),
             children: [
-              const TextSpan(text: 'Panduan: ', style: TextStyle(fontWeight: FontWeight.w700)),
+              const TextSpan(
+                text: 'Panduan: ',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
               TextSpan(text: guide),
             ],
           ),

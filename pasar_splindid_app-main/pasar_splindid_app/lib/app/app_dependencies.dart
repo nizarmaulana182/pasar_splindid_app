@@ -2,7 +2,8 @@ import '../features/auth/data/repositories/in_memory_auth_repository.dart';
 import '../features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../features/auth/domain/usecases/register_account.dart';
 import '../features/auth/domain/usecases/sign_in.dart';
-import '../features/market/data/repositories/in_memory_market_repository.dart';
+import '../core/data/firestore_public_data.dart';
+import '../features/market/data/repositories/firestore_market_repository.dart';
 import '../features/market/domain/usecases/get_market_sectors.dart';
 import '../features/market/presentation/viewmodels/market_viewmodel.dart';
 import '../features/map/data/repositories/in_memory_map_repository.dart';
@@ -29,17 +30,22 @@ import '../features/home/presentation/viewmodels/home_viewmodel.dart';
 /// Application composition root: concrete data sources are wired here.
 class AppDependencies {
   AppDependencies() {
+    publicData = FirestorePublicData();
     final authRepository = InMemoryAuthRepository();
     authViewModel = AuthViewModel(
       signIn: SignIn(authRepository),
       registerAccount: RegisterAccount(authRepository),
     );
-    final marketRepository = InMemoryMarketRepository();
-    marketViewModel = MarketViewModel(GetMarketSectors(marketRepository), marketRepository);
+    final marketRepository = FirestoreMarketRepository(publicData);
+    marketViewModel = MarketViewModel(
+      GetMarketSectors(marketRepository),
+      marketRepository,
+    );
     searchViewModel = SearchViewModel(SearchMarketSectors(marketRepository));
     mapViewModel = MapViewModel(GetMarketMap(InMemoryMapRepository()));
     final communityRepository = InMemoryCommunityRepository();
     communityViewModel = CommunityViewModel(
+      publicData: publicData,
       getGroupMessages: GetGroupMessages(communityRepository),
       getCommunityComments: GetCommunityComments(communityRepository),
       isPostLiked: IsPostLiked(communityRepository),
@@ -62,6 +68,7 @@ class AppDependencies {
   }
 
   late final AuthViewModel authViewModel;
+  late final FirestorePublicData publicData;
   late final MarketViewModel marketViewModel;
   late final SearchViewModel searchViewModel;
   late final MapViewModel mapViewModel;
