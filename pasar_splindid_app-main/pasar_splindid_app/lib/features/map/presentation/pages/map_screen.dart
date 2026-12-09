@@ -5,7 +5,7 @@ import 'package:pasar_splindid_app/features/map/presentation/viewmodels/map_view
 import 'package:pasar_splindid_app/features/market/presentation/pages/market_screen.dart';
 import 'package:pasar_splindid_app/features/market/presentation/pages/route_guide_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'google_maps_embed.dart';
+import 'open_street_map_view.dart';
 
 const _marketLatitude = -7.9772;
 const _marketLongitude = 112.6312;
@@ -18,15 +18,11 @@ class MapPage extends StatefulWidget {
 
 class _MapPageState extends State<MapPage> {
   final search = TextEditingController();
-  static const _googleMapsApiKey = String.fromEnvironment(
-    'GOOGLE_MAPS_API_KEY',
-  );
-
-  Future<void> _openMarketStreetView() async {
-    final uri = Uri.https('www.google.com', '/maps/@', {
-      'api': '1',
-      'map_action': 'pano',
-      'viewpoint': '$_marketLatitude,$_marketLongitude',
+  Future<void> _openOpenStreetMap() async {
+    final uri = Uri.https('www.openstreetmap.org', '/', {
+      'mlat': '$_marketLatitude',
+      'mlon': '$_marketLongitude',
+      'zoom': '17',
     });
     await _openMapLink(uri);
   }
@@ -46,7 +42,7 @@ class _MapPageState extends State<MapPage> {
       showInfo(
         context,
         'Peta tidak dapat dibuka',
-        'Coba buka Google Maps di perangkatmu.',
+        'Coba buka OpenStreetMap melalui browser.',
       );
     }
   }
@@ -82,7 +78,7 @@ class _MapPageState extends State<MapPage> {
         children: [
           const PageIntro(
             title: 'Peta Pasar Splendid',
-            description: 'Lihat lokasi pasar, buka Street View, dan cari stan.',
+            description: 'Lihat lokasi Pasar Splendid dan cari stan di peta.',
           ),
           Container(
             decoration: BoxDecoration(
@@ -99,9 +95,7 @@ class _MapPageState extends State<MapPage> {
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                   child: SizedBox(
                     height: 300,
-                    child: _googleMapsApiKey.isEmpty
-                        ? const _GoogleMapsKeyNotice()
-                        : buildGoogleMapsEmbed(_googleMapsApiKey),
+                    child: const OpenStreetMapView(),
                   ),
                 ),
                 Padding(
@@ -123,9 +117,9 @@ class _MapPageState extends State<MapPage> {
                         children: [
                           Expanded(
                             child: OutlinedButton.icon(
-                              onPressed: _openMarketStreetView,
-                              icon: const Icon(Icons.streetview, size: 17),
-                              label: const Text('Street View'),
+                              onPressed: _openOpenStreetMap,
+                              icon: const Icon(Icons.map_outlined, size: 17),
+                              label: const Text('Buka OpenStreetMap'),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: forest,
                                 visualDensity: VisualDensity.compact,
@@ -155,7 +149,7 @@ class _MapPageState extends State<MapPage> {
           const Padding(
             padding: EdgeInsets.only(top: 5, left: 4),
             child: Text(
-              'Peta Google Maps • Pasar Splendid, Malang',
+              'Peta OpenStreetMap • Pasar Splendid, Malang',
               style: TextStyle(fontSize: 9, color: muted),
             ),
           ),
@@ -255,35 +249,6 @@ class _MapPageState extends State<MapPage> {
     },
   );
 }
-class _GoogleMapsKeyNotice extends StatelessWidget {
-  const _GoogleMapsKeyNotice();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    color: const Color(0xFFE9EEF3),
-    alignment: Alignment.center,
-    padding: const EdgeInsets.all(24),
-    child: const Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.map_outlined, color: Color(0xFF4285F4), size: 44),
-        SizedBox(height: 10),
-        Text(
-          'Peta Google perlu API key',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-        ),
-        SizedBox(height: 5),
-        Text(
-          'Tambahkan GOOGLE_MAPS_API_KEY untuk menampilkan peta di sini.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: muted, fontSize: 11),
-        ),
-      ],
-    ),
-  );
-}
-
 class MapZone extends StatelessWidget {
   const MapZone({
     super.key,
